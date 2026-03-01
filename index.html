@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chemistry Adventure - Life Reward</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Bungee&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            margin: 0; padding: 0; background: #0f172a; overflow: hidden; 
+            font-family: 'Plus Jakarta Sans', sans-serif; touch-action: none;
+            user-select: none;
+        }
+        
+        #game-container { 
+            position: relative; width: 100vw; height: 100vh; 
+            background: linear-gradient(to bottom, #0ea5e9, #bae6fd); 
+            overflow: hidden;
+            display: none;
+        }
+
+        /* LAYAR LOGIN */
+        #login-screen {
+            position: fixed; inset: 0; z-index: 5000;
+            background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%);
+            display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .login-card {
+            background: white; width: 100%; max-width: 400px;
+            border-radius: 30px; padding: 40px 30px; text-align: center;
+            border: 6px solid #fef3c7; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+        .input-field {
+            width: 100%; padding: 15px; margin: 10px 0;
+            border: 3px solid #e2e8f0; border-radius: 15px;
+            font-size: 16px; font-weight: 700; outline: none;
+        }
+        .start-btn {
+            width: 100%; background: #f59e0b; color: white;
+            padding: 18px; border-radius: 15px; font-family: 'Bungee', cursive;
+            font-size: 20px; margin-top: 20px; cursor: pointer;
+            box-shadow: 0 6px 0px #b45309;
+        }
+        
+        canvas { display: block; }
+
+        /* HUD */
+        .top-hud {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 10px; z-index: 500; width: 95%; justify-content: center;
+        }
+        .hud-pill {
+            background: white; border: 3px solid #0369a1;
+            padding: 6px 15px; border-radius: 15px;
+            display: flex; align-items: center; gap: 8px;
+            box-shadow: 0 4px 0px #0369a1;
+        }
+        .user-info { font-weight: 800; color: #1e293b; font-size: 12px; }
+        .score-val { font-family: 'Bungee', cursive; color: #f59e0b; font-size: 20px; }
+
+        /* KUIS MODAL */
+        #quiz-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(5px);
+            z-index: 2000; align-items: center; justify-content: center; padding: 20px;
+        }
+        .quiz-modal {
+            background: white; width: 100%; max-width: 420px;
+            border-radius: 30px; padding: 30px; text-align: center;
+            border: 6px solid #0369a1;
+        }
+        .btn-ans {
+            background: #f1f5f9; color: #1e293b; border: 3px solid #cbd5e1;
+            width: 100%; padding: 15px; margin: 8px 0; cursor: pointer;
+            border-radius: 20px; font-weight: 800; font-size: 18px;
+        }
+        .btn-ans.correct-highlight { background: #22c55e !important; color: white !important; border-color: #166534 !important; }
+        .btn-ans.wrong-highlight { background: #ef4444 !important; color: white !important; border-color: #991b1b !important; }
+
+        .feedback-anim {
+            position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%);
+            font-family: 'Bungee', cursive; font-size: 50px; pointer-events: none;
+            z-index: 3000; animation: popFeedback 1.2s ease-out forwards;
+            -webkit-text-stroke: 2px black;
+        }
+        @keyframes popFeedback {
+            0% { opacity: 0; transform: translate(-50%, 20px) scale(0.5); }
+            30% { opacity: 1; transform: translate(-50%, -50px) scale(1.1); }
+            100% { opacity: 0; transform: translate(-50%, -120px) scale(1); }
+        }
+
+        .controls {
+            position: fixed; bottom: 30px; left: 0; width: 100%;
+            display: flex; justify-content: space-between; padding: 0 30px;
+            z-index: 1000;
+        }
+        .ctrl-btn {
+            width: 75px; height: 75px; background: rgba(255, 255, 255, 0.9);
+            border: 4px solid #0369a1; border-radius: 20px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px; color: #0369a1; box-shadow: 0 6px 0px #0369a1;
+        }
+        .jump-btn { width: 130px; background: #0369a1; color: white; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-card">
+        <h1 class="text-3xl font-black text-sky-600 mb-2" style="font-family: 'Bungee'">CHEM LAB</h1>
+        <p class="text-slate-500 font-bold mb-6">Identitas Siswa</p>
+        <input type="text" id="inputName" class="input-field" placeholder="Nama Lengkap..." maxlength="20">
+        <input type="text" id="inputClass" class="input-field" placeholder="Kelas..." maxlength="15">
+        <button id="start-game-btn" class="start-btn">MULAI PETUALANGAN</button>
+    </div>
+</div>
+
+<div id="game-container">
+    <div class="top-hud">
+        <div class="hud-pill">
+            <div class="flex flex-col">
+                <span id="display-name" class="user-info">NAMA</span>
+                <span id="display-class" class="text-[10px] font-bold text-sky-600">KELAS</span>
+            </div>
+        </div>
+        <div class="hud-pill"><span id="score-display" class="score-val">0</span></div>
+        <div class="hud-pill"><span id="hp-display" class="text-xl">❤️❤️❤️</span></div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="quiz-overlay">
+        <div class="quiz-modal">
+            <div class="text-xs font-bold text-sky-500 uppercase mb-2 tracking-tighter">Bonus Nyawa Jika Benar!</div>
+            <h2 id="q-text" class="text-slate-800 text-xl font-black mb-6"></h2>
+            <div id="ans-list"></div>
+            <div id="feedback-text" class="mt-4 font-black text-xl hidden"></div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="flex gap-4">
+            <div class="ctrl-btn" id="btnLeft">←</div>
+            <div class="ctrl-btn" id="btnRight">→</div>
+        </div>
+        <div class="ctrl-btn jump-btn" id="btnJump">LOMPAT</div>
+    </div>
+</div>
+
+<script>
+    const apiKey = "";
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    let gameState = 'login';
+    let hp = 3;
+    const maxHp = 5;
+    let score = 0;
+    let camX = 0;
+    let frame = 0;
+    let isLocked = false;
+    let invulnerable = 0;
+    let studentData = { name: "", class: "" };
+
+    document.getElementById('start-game-btn').onclick = () => {
+        const name = document.getElementById('inputName').value.trim();
+        const cls = document.getElementById('inputClass').value.trim();
+        if(!name || !cls) return alert("Harap isi Nama dan Kelas!");
+        studentData = { name, class: cls };
+        document.getElementById('display-name').innerText = name.toUpperCase();
+        document.getElementById('display-class').innerText = cls.toUpperCase();
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('game-container').style.display = 'block';
+        gameState = 'playing';
+        resize();
+    };
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+
+    const player = {
+        x: 150, y: 0, w: 50, h: 80, dx: 0, dy: 0,
+        speed: 3.8, jump: -24, grounded: false, flip: 1,
+        walkFrame: 0
+    };
+
+    const enemies = [
+        { x: 1600, y: 0, type: '🧪', dx: -2.5, origX: 1600 },
+        { x: 3200, y: 0, type: '🦠', dx: -3, origX: 3200 },
+        { x: 4800, y: 0, type: '⚠️', dx: -4, origX: 4800 }
+    ].map(e => ({...e, w: 50, h: 50, alive: true}));
+
+    const holes = [{ start: 900, end: 1300 }, { start: 2500, end: 3000 }, { start: 4200, end: 4700 }];
+    
+    const platforms = [
+        { x: 1000, y: 0, w: 200, h: 40, speed: 0.05, range: 120 },
+        { x: 2600, y: 0, w: 200, h: 40, speed: 0.04, range: 100 },
+        { x: 4300, y: 0, w: 200, h: 40, speed: 0.06, range: 110 }
+    ];
+
+    function showFeedbackEffect(text, colorClass) {
+        const div = document.createElement('div');
+        div.className = `feedback-anim ${colorClass}`;
+        div.innerText = text;
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 1200);
+    }
+
+    async function getQuizAI() {
+        const prompt = `Buat 1 soal kuis Kimia Hidrolisis Garam yang menantang. Soal & Opsi sangat pendek (maks 3 kata).`;
+        const system = "JSON: {\"q\":\"soal\",\"a\":[\"o1\",\"o2\",\"o3\",\"o4\"],\"c\":index}";
+        try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    systemInstruction: { parts: [{ text: system }] },
+                    generationConfig: { responseMimeType: "application/json" }
+                })
+            });
+            const data = await res.json();
+            return JSON.parse(data.candidates[0].content.parts[0].text);
+        } catch (e) {
+            return { q: "pH larutan NH4Cl?", a: ["< 7", "> 7", "= 7", "Buffer"], c: 0 };
+        }
+    }
+
+    const keys = {};
+    const bindBtn = (id, key) => {
+        const el = document.getElementById(id);
+        el.onpointerdown = (e) => { e.preventDefault(); keys[key] = true; };
+        el.onpointerup = (e) => { e.preventDefault(); keys[key] = false; };
+    };
+    bindBtn('btnLeft', 'ArrowLeft'); bindBtn('btnRight', 'ArrowRight'); bindBtn('btnJump', 'ArrowUp');
+
+    async function triggerQuiz() {
+        if (gameState !== 'playing' || invulnerable > 0) return;
+        gameState = 'quiz';
+        isLocked = false;
+        
+        const overlay = document.getElementById('quiz-overlay');
+        overlay.style.display = 'flex';
+        document.getElementById('ans-list').innerHTML = "<p class='font-bold animate-bounce text-sky-600 my-4'>MENGANALISA SOAL...</p>";
+
+        const qData = await getQuizAI();
+        document.getElementById('q-text').innerText = qData.q;
+        const list = document.getElementById('ans-list');
+        list.innerHTML = '';
+
+        qData.a.forEach((txt, i) => {
+            const b = document.createElement('button');
+            b.className = 'btn-ans';
+            b.innerText = txt;
+            b.onclick = () => {
+                if (isLocked) return;
+                isLocked = true;
+                const all = list.querySelectorAll('button');
+                all.forEach(btn => btn.disabled = true);
+
+                if (i === qData.c) {
+                    b.classList.add('correct-highlight');
+                    score += 1000;
+                    if(hp < maxHp) hp++; // TAMBAH NYAWA JIKA BENAR
+                    document.getElementById('score-display').innerText = score;
+                    showFeedbackEffect("BENAR! +1 HP", "text-green-400");
+                } else {
+                    b.classList.add('wrong-highlight');
+                    all[qData.c].classList.add('correct-highlight');
+                    hp--; // KURANG NYAWA JIKA SALAH
+                    showFeedbackEffect("SALAH! -1 HP", "text-red-500");
+                }
+                
+                document.getElementById('hp-display').innerText = "❤️".repeat(Math.max(0, hp));
+
+                setTimeout(() => {
+                    if (hp <= 0) {
+                        alert(`Game Over, ${studentData.name}!\nSkor Akhir: ${score}`);
+                        location.reload();
+                    } else {
+                        gameState = 'playing';
+                        overlay.style.display = 'none';
+                        
+                        // SAFETY RESPAWN
+                        player.dx = 0;
+                        player.dy = -10;
+                        player.x -= 180; // Mundur lebih jauh ke area aman
+                        player.y = canvas.height - 400; 
+                        
+                        invulnerable = 150; // Shield lebih lama (2.5 detik)
+                    }
+                }, 1600);
+            };
+            list.appendChild(b);
+        });
+    }
+
+    function update() {
+        if (gameState !== 'playing') return;
+        if (invulnerable > 0) invulnerable--;
+
+        let isWalking = false;
+        if (keys['ArrowRight']) { player.dx += player.speed; player.flip = 1; isWalking = true; }
+        if (keys['ArrowLeft']) { player.dx -= player.speed; player.flip = -1; isWalking = true; }
+        if (keys['ArrowUp'] && player.grounded) { player.dy = player.jump; player.grounded = false; }
+        
+        player.dx *= 0.85; player.dy += 1.1;
+        player.x += player.dx; player.y += player.dy;
+        if (isWalking) player.walkFrame += 0.2;
+
+        const groundY = canvas.height - 100;
+        let onAnything = false;
+
+        platforms.forEach(p => {
+            p.curY = (canvas.height - 350) + Math.sin(frame * p.speed) * p.range;
+            if (player.x + 40 > p.x && player.x + 10 < p.x + p.w && player.dy >= 0 && 
+                player.y + player.h >= p.curY && player.y + player.h <= p.curY + 30) {
+                player.y = p.curY - player.h; player.dy = 0; player.grounded = true; onAnything = true;
+            }
+        });
+
+        let overHole = false;
+        holes.forEach(h => { if (player.x + 25 > h.start && player.x + 25 < h.end) overHole = true; });
+        if (!overHole && player.y + player.h > groundY) {
+            player.y = groundY - player.h; player.dy = 0; player.grounded = true; onAnything = true;
+        }
+        if (!onAnything) player.grounded = false;
+
+        if (player.y > canvas.height) triggerQuiz();
+
+        enemies.forEach(en => {
+            if (!en.alive) return;
+            en.x += en.dx;
+            if (en.x < en.origX - 250 || en.x > en.origX + 250) en.dx *= -1;
+            if (Math.abs(player.x - en.x) < 40 && Math.abs(player.y - (groundY-50)) < 60) {
+                triggerQuiz();
+            }
+        });
+
+        if (player.x > camX + canvas.width * 0.4) camX = player.x - canvas.width * 0.4;
+        if (player.x < camX) player.x = camX;
+        
+        if (player.x > 5500) { 
+            alert(`Lulus Sempurna!\nNama: ${studentData.name}\nSkor: ${score}`); 
+            location.reload(); 
+        }
+        frame++;
+    }
+
+    function drawAvatar(x, y, flip) {
+        ctx.save();
+        ctx.translate(x + 25, y + 40);
+        ctx.scale(flip, 1);
+        
+        if (invulnerable > 0 && frame % 10 < 5) ctx.globalAlpha = 0.3;
+
+        // Badan
+        ctx.fillStyle = "white"; ctx.strokeStyle = "#0369a1"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(-24, -10, 48, 45, 12); ctx.fill(); ctx.stroke();
+        // Wajah
+        ctx.fillStyle = "#fef3c7";
+        ctx.beginPath(); ctx.roundRect(-22, -45, 44, 44, 15); ctx.fill(); ctx.stroke();
+        // Mata
+        ctx.fillStyle = "#1e293b";
+        if (gameState === 'quiz') {
+            ctx.font = "bold 16px Arial"; ctx.fillText("O O", -12, -22);
+        } else {
+            ctx.beginPath(); ctx.arc(10, -25, 5, 0, Math.PI * 2); ctx.fill();
+        }
+        
+        // Pelindung (Shield)
+        if (invulnerable > 0) {
+            ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 4;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath(); ctx.arc(0, 0, 65, 0, Math.PI*2); ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        
+        ctx.restore();
+    }
+
+    function draw() {
+        if (gameState === 'login') { requestAnimationFrame(draw); return; }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // Tanah
+        ctx.fillStyle = "#ffffff";
+        let lx = 0;
+        holes.forEach(h => {
+            ctx.fillRect(lx - camX, canvas.height - 100, h.start - lx, 100);
+            lx = h.end;
+        });
+        ctx.fillRect(lx - camX, canvas.height - 100, 6000 - lx, 100);
+
+        // Platform
+        platforms.forEach(p => {
+            ctx.fillStyle = "#0369a1";
+            ctx.beginPath(); ctx.roundRect(p.x - camX, p.curY, p.w, p.h, 10); ctx.fill();
+        });
+
+        drawAvatar(player.x - camX, player.y, player.flip);
+        
+        // Musuh
+        enemies.forEach(en => { 
+            if(en.alive) {
+                ctx.font = "40px Arial";
+                ctx.fillText(en.type, en.x - camX, canvas.height - 110);
+            }
+        });
+        
+        // Garis Finish
+        ctx.font = "70px Arial"; 
+        ctx.fillText("🏆", 5500 - camX, canvas.height - 150);
+
+        update();
+        requestAnimationFrame(draw);
+    }
+    draw();
+</script>
+</body>
+</html>
